@@ -285,8 +285,76 @@ There are many considerations when it comes to working with files.
 - What should the program do if the file being loaded is corrupted?
 - How should the program save the data to the file?
 
+This took some designing, testing and refining before I got something half decent. Thankfully, ChatGPT wanted the files stored as JSON, which Python has an excellent built-in library for handling. My initial idea was to update the task list and save the new list to the existing file, overwriting the data with the latest version each time. This works fine for this small project, but what might happen if this was done for a larger project where large amounts of data are being pulled into/out of memory each time the user makes a change?
+
+Also, what about if something crashes during the save process? Then we may have a corrupt file and all the tasks being saved are lost. This is where we can be smart! You save the data to a temporary file. Then, once the save operation is complete you replace the real file with the temp file. If the program crashes on save you will still have the original file and only be missing the latest task that could not be saved!
+
+```python
+from pathlib import Path
+import json
+
+
+DEFAULT_FILE_PATH = Path(__file__).resolve().parent / "tasks.json"
+
+
+def load_tasks(file_path=DEFAULT_FILE_PATH):
+    ''' load json objects into python dictionary and store in a list '''
+    if not file_path.exists():
+        save_tasks([], file_path)
+        return []
+
+    with open(file_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save_tasks(task_list, file_path=DEFAULT_FILE_PATH):
+    ''' save python dictionary as json objects in a file '''
+
+    # save to a temp file in case program crashes during save
+    temp_file = file_path.with_suffix(file_path.suffix + ".temp")
+
+    with open(temp_file, "w", encoding="utf-8") as f:
+        json.dump(task_list, f, indent=4)
+
+    # replace the tasks file with the temp file
+    temp_file.replace(file_path)
+```
+
 # Automated Testing
+Now this is embarrassing... I have never done any real formal testing before. All my testing has been done from the user standpoint, i.e. run the program as if I were the user, check it works, try as many edge cases as I can think of, patch up those holes, retest, rinse and repeat... I have never set up a test harness before, and legacy code (at least the stuff I work on) does not lend itself to unit tests very easily.
+
+Python though! That DOES lend itself to testing! It has a library for performing unit tests and it can handle creating temporary files for testing with so your real data is unaffected. How cool!
+
+I did create over 25 tests for my program and they really helped in refining the modularity of my functions. For example, testing the storage.py for saving and loading the file needed me to be able to pass in the test temp filepath, which required altering the functions and (I think) making them much better and more versatile. I feel like I now have a simple save/load JSON data module that I could slap on to any project, or use as a debugging tool.
+
+```python
+def test_valid_future_date(self):
+    tomorrow = date.today() + timedelta(days=1)
+    date_string = tomorrow.strftime("%Y-%m-%d")
+
+    result = tasks.valid_future_date(date_string)
+
+    self.assertTrue(result)
 
 
+def test_reject_invalid_date(self):
+    result = tasks.valid_future_date("not-a-date")
+
+    self.assertFalse(result)
 
 
+def test_reject_todays_date(self):
+    todays_date = date.today()
+    date_string = todays_date.strftime("%Y-%m-%d")
+
+    result = tasks.valid_future_date(date_string)
+
+    self.assertFalse(result)
+```
+
+# Takeaways
+So! This one was more involved than the last project and I already feel my skills are growing! I have learnt a lot about working with files, catching exceptions, splitting up code into relevant modules, structuring a project.
+
+Room for improvement definitely lies in testing. I am still very green in this area, but I will be adding tests to my future projects for sure! And, once a module has a related tests file it can be used anywhere and the tests come along for the ride.
+
+On to the next project!
