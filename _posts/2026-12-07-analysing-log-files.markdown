@@ -1,5 +1,5 @@
 ---
 title: "Analysing Log Files"
-type: post
+layout: post
 categories: python programming
 ---
